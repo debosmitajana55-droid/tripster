@@ -20,7 +20,7 @@ function toSQLite(sql) {
     .replace(/START TRANSACTION/gi, "BEGIN")
     .replace(/SET @(\w+)\s*=\s*LAST_INSERT_ID\(\);/gi,
       "DROP TABLE IF EXISTS temp.vars; CREATE TEMP TABLE vars AS SELECT last_insert_rowid() AS $1;")
-    .replace(/@(\w+)/g, "(SELECT $1 FROM temp.vars)");
+    .replace(/(?<![\w.])@(\w+)/g, "(SELECT $1 FROM temp.vars)");
 }
 
 function save() {
@@ -85,27 +85,6 @@ function addExpense(tripId, paidBy, description, amount, date) {
   }
 }
 
-// same as runSQL() in app/server.js
-function runSQL(text) {
-  const statements = toSQLite(text.replace(/--.*$/gm, "")).split(";").map((s) => s.trim()).filter(Boolean);
-  let rows = null, changed = 0;
-  try {
-    for (const sql of statements) {
-      const res = db.exec(sql);
-      if (/^select/i.test(sql)) {
-        rows = res.length ? res[0].values.map((v) => Object.fromEntries(res[0].columns.map((c, i) => [c, v[i]]))) : [];
-      } else if (!/^(begin|commit|rollback|drop table if exists temp|create temp)/i.test(sql)) {
-        changed += db.getRowsModified();
-      }
-    }
-    if (inTransaction()) db.run("COMMIT"); // a Run never leaves a transaction open
-  } catch (e) {
-    if (inTransaction()) db.run("ROLLBACK");
-    throw e;
-  }
-  return rows ? { rows } : { changed };
-}
-
 // make SQLite's error messages look like MySQL's
 function friendly(msg) {
   if (/trip_members\.trip_id, trip_members\.user_id/i.test(msg)) return "Duplicate entry: this person is already in the trip";
@@ -126,7 +105,6 @@ window.fetch = async (url, options = {}) => {
   try {
     let result;
     if (action === "addExpense") result = addExpense(...values);
-    else if (action === "runSQL") result = runSQL(values[0]);
     else if (ACTIONS[action]) result = query(ACTIONS[action], values);
     else return reply(404, { error: "Unknown action " + action });
     if (!/^(list|travel|balances|report)/.test(action)) save();
