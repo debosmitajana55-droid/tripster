@@ -12,7 +12,7 @@ const ACTIONS = {
                 (SELECT COALESCE(SUM(amount), 0) FROM expenses e WHERE e.trip_id = t.trip_id) AS total_spent
               FROM trips t WHERE t.status LIKE ? ORDER BY t.start_date`,
   addTrip: `INSERT INTO trips (trip_name, created_by, start_date, end_date) VALUES (?, ?, ?, ?)`,
-  addMember: `INSERT INTO trip_members (trip_id, user_id, invite_status) VALUES (?, ?, 'Accepted')`,
+  addMember: `INSERT INTO trip_members (trip_id, user_id, invite_status) VALUES (?, ?, ?)`,
   updateTripStatus: `UPDATE trips SET status = ? WHERE trip_id = ?`,
   deleteTrip: `DELETE FROM trips WHERE trip_id = ?`,
 
