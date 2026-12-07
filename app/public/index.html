@@ -35,6 +35,7 @@
           <label>Created by <select name="created_by" id="creatorSelect"></select></label>
           <label>From <input name="start_date" type="date" required /></label>
           <label>To <input name="end_date" type="date" required /></label>
+          <div class="friends"><span class="hint">Invite friends:</span> <span id="friendBoxes"></span></div>
           <button>Create trip</button>
         </form>
       </div>
@@ -72,7 +73,9 @@
       </div>
 
       <div class="grid2">
-        <div class="card"><h3>👥 Members</h3><div id="memberList"></div></div>
+        <div class="card"><h3>👥 Members</h3><div id="memberList"></div>
+          <form id="inviteForm"><select name="user_id" id="inviteSelect"></select><button>Invite friend</button></form>
+          <p class="hint">Invited friends must accept before they share expenses.</p></div>
         <div class="card"><h3>🗺️ Itinerary</h3><div id="itineraryList"></div></div>
       </div>
       <div class="card"><h3>🏨 Bookings (hotel and travel)</h3><div id="bookingList"></div></div>

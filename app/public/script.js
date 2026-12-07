@@ -72,16 +72,21 @@ async function loadTrips() {
     </div>`).join("") || "<p class='hint'>No trips.</p>";
   const users = await run("listUsers", "%", "%");
   $("creatorSelect").innerHTML = users.map((u) => `<option value="${u.user_id}">${clean(u.name)}</option>`).join("");
+  $("friendBoxes").innerHTML = users.map((u) =>
+    `<label><input type="checkbox" name="friends" value="${u.user_id}" /> ${clean(u.name)}</label>`).join("");
 }
 $("tripFilter").onchange = loadTrips;
 
-// ADD a trip, and add its creator as the first member
+// ADD a trip: the creator joins it (Accepted) and the ticked friends are invited
 $("tripForm").onsubmit = async (e) => {
   e.preventDefault();
   const f = formValues(e.target);
+  const friends = [...e.target.querySelectorAll("[name=friends]:checked")].map((c) => c.value)
+    .filter((id) => id !== f.created_by);
   const result = await run("addTrip", f.trip_name, f.created_by, f.start_date, f.end_date);
-  await run("addMember", result.insertId, f.created_by);
-  showMessage("Trip created");
+  await run("addMember", result.insertId, f.created_by, "Accepted");
+  for (const id of friends) await run("addMember", result.insertId, id, "Invited");
+  showMessage(`Trip created, ${friends.length} friend(s) invited`);
   e.target.reset();
   loadTrips();
 };
@@ -133,6 +138,11 @@ async function loadTripDetail() {
       ? ` <button class="small" onclick="answer(${m.user_id}, 'Accepted')">Accept</button>
          <button class="small grey" onclick="answer(${m.user_id}, 'Declined')">Decline</button>` : "")],
   ]);
+  // invite anyone who is not in the trip yet
+  const users = await run("listUsers", "%", "%");
+  const notInTrip = users.filter((u) => !members.some((m) => m.user_id === u.user_id));
+  $("inviteSelect").innerHTML = notInTrip.map((u) => `<option value="${u.user_id}">${clean(u.name)}</option>`).join("");
+  $("inviteForm").hidden = notInTrip.length === 0;
   $("payerSelect").innerHTML = members.filter((m) => m.invite_status === "Accepted")
     .map((m) => `<option value="${m.user_id}">${clean(m.name)}</option>`).join("");
 
@@ -153,6 +163,13 @@ $("expenseForm").onsubmit = async (e) => {
   await run("addExpense", tripId, f.paid_by, f.description, Number(f.amount), f.expense_date);
   showMessage("Expense added and split");
   e.target.reset();
+  loadTripDetail();
+};
+// INVITE a friend to this trip
+$("inviteForm").onsubmit = async (e) => {
+  e.preventDefault();
+  await run("addMember", tripId, $("inviteSelect").value, "Invited");
+  showMessage("Friend invited");
   loadTripDetail();
 };
 async function deleteExpense(id) {
