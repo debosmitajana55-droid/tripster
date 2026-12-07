@@ -18,29 +18,27 @@ const db = mysql.createPool({
 
 const app = express();
 app.use(express.json());
-app.use(express.static(__dirname + "/public")); // the website files
+app.use(express.static(__dirname + "/public")); // the website pages
 app.get("/actions.js", (req, res) => res.sendFile(__dirname + "/actions.js"));
-app.use("/database", express.static(__dirname + "/../database")); // for the SQL Queries page
 
-// 2. Every button calls POST /api/<actionName> with its values.
-//    We look up the SQL in actions.js and run it on MySQL.
+// 2. Every button calls  POST /api/<action name>  with its values.
+//    We find that SQL in actions.js and run it on MySQL.
 app.post("/api/:action", async (req, res) => {
   const name = req.params.action;
   const values = req.body.values || [];
   try {
     if (name === "addExpense") return res.json(await addExpense(...values));
-    if (name === "runSQL") return res.json(await runSQL(values[0]));
     const sql = ACTIONS[name];
     if (!sql) return res.status(404).json({ error: "Unknown action " + name });
     const [result] = await db.query(sql, values);
-    res.json(result); // rows for SELECT, or { insertId, affectedRows } for INSERT/UPDATE/DELETE
+    res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.sqlMessage || err.message });
   }
 });
 
-// 3. TRANSACTION: add an expense and split it equally between the
-//    accepted members. Either everything is saved (COMMIT) or nothing (ROLLBACK).
+// 3. TRANSACTION: save an expense AND split it equally between the
+//    accepted members. All saved (COMMIT) or nothing saved (ROLLBACK).
 async function addExpense(tripId, paidBy, description, amount, date) {
   const conn = await db.getConnection();
   try {
@@ -64,25 +62,6 @@ async function addExpense(tripId, paidBy, description, amount, date) {
   } finally {
     conn.release();
   }
-}
-
-// 4. "SQL Queries" page: run the SQL typed by the user (for practice on your own computer).
-//    Statements are run one by one on the same connection (so transactions work).
-//    Returns { rows } of the last SELECT, or { changed } = rows changed.
-async function runSQL(text) {
-  const statements = text.replace(/--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
-  const conn = await db.getConnection();
-  let rows = null, changed = 0;
-  try {
-    for (const sql of statements) {
-      const [result] = await conn.query(sql);
-      if (Array.isArray(result)) rows = result;
-      else changed += result.affectedRows || 0;
-    }
-  } finally {
-    conn.release();
-  }
-  return rows ? { rows } : { changed };
 }
 
 app.listen(3000, () => console.log("Tripster running at http://localhost:3000"));
