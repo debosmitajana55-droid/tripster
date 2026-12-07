@@ -13,7 +13,7 @@ The database then tells **who paid, how much each member owes, and the total cos
 **Objectives**
 - Design a relational database in **MySQL** with proper keys, relationships and constraints.
 - Normalize all tables up to **3NF** so data is not repeated.
-- Write **25 SQL queries** and **1 transaction**.
+- Write **20 SQL queries** and **1 transaction**.
 - Build a simple website connected to the database to add, view, update, delete, search and report.
 
 ## 2. Folder structure
@@ -23,7 +23,7 @@ tripster/
 ├── database/
 │   ├── 1_create_tables.sql   ← creates the database and the 9 tables
 │   ├── 2_insert_data.sql     ← sample data (8 users, 4 trips, ...)
-│   └── 3_queries.sql         ← 25 queries + transaction
+│   └── 3_queries.sql         ← 20 queries + 1 transaction
 ├── docs/
 │   ├── ER_diagram.png        ← ER diagram
 │   └── query_outputs.md      ← every query with its output
@@ -61,8 +61,8 @@ tripster/
 | Hotels and accommodation bookings | bookings (type = Hotel) |
 | Transportation and travel bookings | bookings (type = Flight / Train / Bus / Cab) |
 | Shared expenses and individual contributions | expenses, expense_shares |
-| Payments and pending balances | payments + balance query (Q23) |
-| Trip reviews and travel history | trip_members (rating, review) + Q19 |
+| Payments and pending balances | payments + balance query (Q18) |
+| Trip reviews and travel history | trip_members (rating, review) + Q16 |
 
 ## 4. Relationships
 
@@ -103,26 +103,26 @@ This removes repeated data and prevents anomalies. For example, if a user change
 
 ## 6. SQL queries
 
-`database/3_queries.sql` has 25 queries and a transaction. The outputs are in `docs/query_outputs.md`.
+`database/3_queries.sql` has **20 queries and 1 transaction**. The outputs are in `docs/query_outputs.md`.
 
 | Type | Queries |
 |---|---|
-| SELECT, WHERE, ORDER BY, DISTINCT | Q1–Q5 |
-| COUNT, SUM, AVG, MIN, MAX | Q6–Q8 |
-| GROUP BY, HAVING | Q8–Q10, Q17, Q20 |
-| INNER JOIN / LEFT JOIN / many tables | Q11–Q20 |
-| Subqueries | Q21–Q23 |
-| UPDATE, DELETE | Q24, Q25 |
-| Transaction (COMMIT and ROLLBACK) | T1, T2 |
+| SELECT, WHERE, ORDER BY, DISTINCT | Q1–Q4 |
+| COUNT, SUM, AVG, MIN, MAX | Q5–Q7 |
+| GROUP BY, HAVING | Q7–Q9, Q14 |
+| INNER JOIN, LEFT JOIN, many tables | Q10–Q16 |
+| Subqueries | Q17, Q18 |
+| UPDATE, DELETE | Q19, Q20 |
+| Transaction (START TRANSACTION … COMMIT) | T1 |
 
-**Key questions the database answers:** one user in many trips (Q11), one trip with many destinations (Q12),
-who paid (Q14), how much each member owes (Q15), pending balance (Q23), overall trip expenditure (Q8).
+**Key questions the database answers:** one user in many trips (Q10), one trip with many destinations (Q11),
+who paid (Q12), how much each member owes (Q13), pending balance (Q18), overall trip expenditure (Q7).
 
 ## 7. How to run on your computer
 
 1. Install **MySQL Server**, **MySQL Workbench** and **Node.js**.
 2. In MySQL Workbench, open and run `database/1_create_tables.sql`, then `2_insert_data.sql`.
-3. Run the queries in `3_queries.sql` one by one to see the outputs.
+3. Run the 20 queries in `3_queries.sql` one by one to see the outputs.
 4. **ER diagram in Workbench:** *Database → Reverse Engineer →* choose `tripster` → Finish. Workbench draws the diagram from the tables.
 5. Start the website:
    ```
@@ -132,14 +132,13 @@ who paid (Q14), how much each member owes (Q15), pending balance (Q23), overall 
    ```
    Change the MySQL password in `server.js` first if yours is not `root`. Then open http://localhost:3000.
 
-## 8. Using the website
+## 8. Using the website (user journey)
 
-- **Trips:** filter by status, create a trip, press **Open** to see members, itinerary, bookings, expenses, balances and payments. Every part has a form to add records and buttons to delete or update.
-- **Users:** search by name or city, add, edit, delete a user, and see a user's travel history.
-- **Destinations:** view and add places.
-- **Reports:** total expenditure of each trip, top payers, most visited places, trip ratings.
-- **SQL Queries:** run any of the 25 queries and see the result.
-
-**Add expense** is a **transaction**: the expense and every member's share are saved together, or nothing is saved.
+1. **Trips page:** every trip is a card showing dates, members and money spent. Filter by Planned / Completed, or plan a new trip.
+2. **Click a trip:** see **who owes whom** (for example "Sneha owes ₹950"), the expenses, members, itinerary and bookings.
+3. **Add an expense:** it is split equally between the members, and the balances update at once. This is a **transaction**.
+4. **Accept or decline** an invitation, change the trip status, delete an expense or the whole trip.
+5. **Users page:** search by name or city, add, edit or delete a user.
+6. **Reports page:** total users, trips and money spent; spending per trip; who paid the most; trip ratings.
 
 *The live demo runs the same SQL files in the browser using SQLite (sql.js), because GitHub Pages cannot run a MySQL server.*

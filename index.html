@@ -5,166 +5,120 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tripster: Friends' Trip Planner</title>
-  <link rel="stylesheet" href="app/public/style.css" />
+  <link rel="stylesheet" href="app/public/style.css?v=3" />
 </head>
 <body>
   <header>
-    <h1>🧳 Tripster</h1>
+    <div class="logo">🧳 Tripster <small>plan trips with friends, split the bill</small></div>
     <nav>
       <button data-page="trips" class="active">Trips</button>
       <button data-page="users">Users</button>
-      <button data-page="destinations">Destinations</button>
       <button data-page="reports">Reports</button>
-      <button data-page="sql">SQL Queries</button>
     </nav>
   </header>
   <div class="demo-note">
-    Live demo of a DBMS project by <b>Debosmita Jana</b>. The database runs in your browser
-    (same SQL as the MySQL project). <a href="https://github.com/debosmitajana55-droid/tripster">Source code</a> ·
-    <button class="small" onclick="resetDemo()">Reset demo data</button>
+    Live demo of a DBMS project by <b>Debosmita Jana</b>. The database runs in your browser using the same SQL as the MySQL project.
+    <a href="https://github.com/debosmitajana55-droid/tripster">Source code</a> ·
+    <button onclick="resetDemo()">Reset demo data</button>
   </div>
   <div id="message"></div>
 
   <main>
-    <!-- ================= TRIPS ================= -->
+    <!-- ============ PAGE 1: ALL TRIPS ============ -->
     <section id="trips" class="page">
-      <h2>Trips</h2>
-      <p>Filter by status:
-        <select id="tripFilter"><option value="%">All</option><option>Planned</option><option>Completed</option></select>
-      </p>
-      <div id="tripList"></div>
-      <h3>Create a new trip</h3>
-      <form id="tripForm">
-        <input name="trip_name" placeholder="Trip name" required />
-        <label>Created by <select name="created_by" class="userSelect"></select></label>
-        <label>Start <input name="start_date" type="date" required /></label>
-        <label>End <input name="end_date" type="date" required /></label>
-        <button>Create trip</button>
-      </form>
+      <div class="row">
+        <h2>All trips</h2>
+        <select id="tripFilter">
+          <option value="%">All trips</option><option>Planned</option><option>Completed</option>
+        </select>
+      </div>
+      <div id="tripCards" class="cards"></div>
 
-      <!-- details of one trip (shown after clicking "Open") -->
-      <div id="tripDetail" hidden>
+      <div class="card">
+        <h3>➕ Plan a new trip</h3>
+        <form id="tripForm">
+          <input name="trip_name" placeholder="Trip name, e.g. Goa Trip" required />
+          <label>Created by <select name="created_by" id="creatorSelect"></select></label>
+          <label>From <input name="start_date" type="date" required /></label>
+          <label>To <input name="end_date" type="date" required /></label>
+          <button>Create trip</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 2: ONE TRIP ============ -->
+    <section id="tripDetail" class="page" hidden>
+      <button class="link" id="backBtn">← All trips</button>
+      <div class="row">
         <h2 id="tripTitle"></h2>
-        <p>
-          Status: <select id="tripStatus"><option>Planned</option><option>Completed</option></select>
-          <button id="saveStatus">Update status</button>
+        <span>
+          <select id="tripStatus"><option>Planned</option><option>Completed</option></select>
+          <button id="saveStatus">Save status</button>
           <button id="deleteTrip" class="danger">Delete trip</button>
-        </p>
+        </span>
+      </div>
 
-        <h3>👥 Members and invitations</h3>
-        <div id="memberList"></div>
-        <form id="inviteForm">
-          <select name="user_id" class="userSelect"></select>
-          <button>Invite</button>
-        </form>
-        <form id="reviewForm">
-          <select name="user_id" class="memberSelect"></select>
-          <select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
-          <input name="review" placeholder="Review" />
-          <button>Save review</button>
-        </form>
+      <div class="card">
+        <h3>⚖️ Who owes whom</h3>
+        <div id="balanceList"></div>
+        <p class="hint" id="paymentText"></p>
+      </div>
 
-        <h3>🗺️ Itinerary (places and activities)</h3>
-        <div id="itineraryList"></div>
-        <form id="itineraryForm">
-          <select name="destination_id" class="destSelect"></select>
-          <input name="visit_date" type="date" required />
-          <input name="activity" placeholder="Activity" required />
-          <button>Add to itinerary</button>
-        </form>
-
-        <h3>🏨 Bookings (hotels and transport)</h3>
-        <div id="bookingList"></div>
-        <form id="bookingForm">
-          <select name="booking_type"><option>Hotel</option><option>Flight</option><option>Train</option><option>Bus</option><option>Cab</option></select>
-          <input name="provider" placeholder="Hotel / airline / train name" required />
-          <input name="details" placeholder="Details (e.g. 2 rooms)" />
-          <input name="booking_date" type="date" required />
-          <input name="cost" type="number" min="0" placeholder="Cost" required />
-          <label>Booked by <select name="booked_by" class="memberSelect"></select></label>
-          <button>Add booking</button>
-        </form>
-
-        <h3>💸 Expenses (split equally between accepted members)</h3>
+      <div class="card">
+        <h3>💸 Expenses</h3>
         <div id="expenseList"></div>
         <form id="expenseForm">
-          <label>Paid by <select name="paid_by" class="memberSelect"></select></label>
-          <input name="description" placeholder="What for?" required />
-          <input name="amount" type="number" min="1" step="0.01" placeholder="Amount" required />
+          <input name="description" placeholder="What was it for?" required />
+          <input name="amount" type="number" min="1" step="0.01" placeholder="Amount ₹" required />
+          <label>Paid by <select name="paid_by" id="payerSelect"></select></label>
           <input name="expense_date" type="date" required />
           <button>Add expense</button>
         </form>
+        <p class="hint">The amount is split equally between all accepted members.</p>
+      </div>
 
-        <h3>⚖️ Balances: who owes whom</h3>
-        <p class="hint">balance = paid − share + sent − received. Positive: gets money back. Negative: still has to pay.</p>
-        <div id="balanceList"></div>
-        <h3>💳 Payments between members</h3>
-        <div id="paymentList"></div>
-        <form id="paymentForm">
-          <select name="paid_by" class="memberSelect"></select> paid
-          <select name="paid_to" class="memberSelect"></select>
-          <input name="amount" type="number" min="1" step="0.01" placeholder="Amount" required />
-          <input name="payment_date" type="date" required />
-          <button>Record payment</button>
+      <div class="grid2">
+        <div class="card"><h3>👥 Members</h3><div id="memberList"></div></div>
+        <div class="card"><h3>🗺️ Itinerary</h3><div id="itineraryList"></div></div>
+      </div>
+      <div class="card"><h3>🏨 Bookings (hotel and travel)</h3><div id="bookingList"></div></div>
+    </section>
+
+    <!-- ============ PAGE 3: USERS ============ -->
+    <section id="users" class="page" hidden>
+      <div class="row">
+        <h2>Users</h2>
+        <input id="userSearch" placeholder="🔍 Search name or city" />
+      </div>
+      <div class="card"><div id="userList"></div></div>
+      <div class="card">
+        <h3>➕ Add a user</h3>
+        <form id="userForm">
+          <input name="name" placeholder="Name" required />
+          <input name="email" type="email" placeholder="Email" required />
+          <input name="phone" placeholder="Phone" />
+          <input name="city" placeholder="City" />
+          <button>Add user</button>
         </form>
       </div>
     </section>
 
-    <!-- ================= USERS ================= -->
-    <section id="users" class="page" hidden>
-      <h2>Users</h2>
-      <p><input id="userSearch" placeholder="Search by name or city" /></p>
-      <div id="userList"></div>
-      <h3>Add a user</h3>
-      <form id="userForm">
-        <input name="name" placeholder="Name" required />
-        <input name="email" type="email" placeholder="Email" required />
-        <input name="phone" placeholder="Phone" />
-        <input name="city" placeholder="City" />
-        <button>Add user</button>
-      </form>
-      <div id="historyBox" hidden>
-        <h3 id="historyTitle"></h3>
-        <div id="historyList"></div>
-      </div>
-    </section>
-
-    <!-- ================= DESTINATIONS ================= -->
-    <section id="destinations" class="page" hidden>
-      <h2>Destinations</h2>
-      <div id="destList"></div>
-      <h3>Add a destination</h3>
-      <form id="destForm">
-        <input name="name" placeholder="Place" required />
-        <input name="state" placeholder="State" required />
-        <button>Add destination</button>
-      </form>
-    </section>
-
-    <!-- ================= REPORTS ================= -->
+    <!-- ============ PAGE 4: REPORTS ============ -->
     <section id="reports" class="page" hidden>
       <h2>Reports</h2>
-      <h3>Overall expenditure of each trip</h3><div id="rTotals"></div>
-      <h3>Who paid the most</h3><div id="rPayers"></div>
-      <h3>Most visited destinations</h3><div id="rDest"></div>
-      <h3>Trip ratings</h3><div id="rRatings"></div>
-    </section>
-
-    <!-- ================= SQL QUERIES ================= -->
-    <section id="sql" class="page" hidden>
-      <h2>SQL Queries</h2>
-      <p>Pick one of the 25 project queries (from <code>database/3_queries.sql</code>) or type your own, then press Run.</p>
-      <select id="querySelect"></select>
-      <textarea id="sqlBox" rows="8" spellcheck="false"></textarea>
-      <p><button id="runSql">▶ Run</button></p>
-      <div id="sqlResult"></div>
+      <div id="tiles" class="cards"></div>
+      <div class="grid2">
+        <div class="card"><h3>Total spent on each trip</h3><div id="rTotals"></div></div>
+        <div class="card"><h3>Who paid the most</h3><div id="rPayers"></div></div>
+      </div>
+      <div class="card"><h3>Trip ratings</h3><div id="rRatings"></div></div>
     </section>
   </main>
 
   <!-- live demo: SQLite in the browser instead of Node.js + MySQL -->
   <script src="live/sql-wasm.js"></script>
-  <script src="app/actions.js"></script>
-  <script src="live/live-db.js"></script>
-  <script src="app/public/script.js"></script>
+  <script src="app/actions.js?v=3"></script>
+  <script src="live/live-db.js?v=3"></script>
+  <script src="app/public/script.js?v=3"></script>
 </body>
 </html>
