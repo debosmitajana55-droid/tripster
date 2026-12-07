@@ -1,11 +1,11 @@
 // =============================================================
 // TRIPSTER website: plain JavaScript.
-// Every list and every button talks to the database through run().
+// Every button talks to the database through run().
 // =============================================================
 
 // ---------- 1. Talk to the database ----------
-// run("listUsers", "%", "%") sends the action name and values to the server,
-// the server runs that SQL (from actions.js) on MySQL and sends back the result.
+// run("listUsers", "%", "%") sends the action name and the values to the server.
+// The server runs that SQL (from actions.js) on MySQL and sends back the result.
 async function run(action, ...values) {
   const res = await fetch("api/" + action, {
     method: "POST",
@@ -22,172 +22,175 @@ async function run(action, ...values) {
 
 // ---------- 2. Small helpers ----------
 const $ = (id) => document.getElementById(id);
-const clean = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const clean = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const formValues = (form) => Object.fromEntries(new FormData(form));
+const badge = (text) => `<span class="badge ${text}">${text}</span>`;
 
 function showMessage(text, isError = false) {
-  const box = $("message");
-  box.textContent = text;
-  box.className = isError ? "error" : "ok";
-  clearTimeout(box.timer);
-  box.timer = setTimeout(() => (box.className = ""), 3000);
+  $("message").textContent = text;
+  $("message").className = isError ? "error" : "ok";
+  clearTimeout(window.msgTimer);
+  window.msgTimer = setTimeout(() => ($("message").className = ""), 3000);
 }
 
-// Draws an HTML table from database rows. Columns ending in "_id" are hidden.
-// buttons(row) can return extra HTML (like a Delete button) for each row.
-function makeTable(rows, buttons) {
-  if (!rows.length) return "<p class='hint'>No records.</p>";
-  const cols = Object.keys(rows[0]).filter((c) => !c.endsWith("_id"));
-  let html = "<table><tr>" + cols.map((c) => `<th>${c}</th>`).join("") + (buttons ? "<th></th>" : "") + "</tr>";
-  for (const row of rows) {
-    html += "<tr>" + cols.map((c) => `<td>${cellHtml(c, row[c])}</td>`).join("");
-    if (buttons) html += `<td>${buttons(row)}</td>`;
-    html += "</tr>";
-  }
-  return html + "</table>";
-}
-function cellHtml(col, value) {
-  if (col === "balance") {
-    const n = Number(value);
-    return `<span class="${n > 0 ? "plus" : n < 0 ? "minus" : ""}">${n > 0 ? "+" : ""}${n}</span>`;
-  }
-  return value === null ? "" : clean(value);
+// Draws a table. columns = [["Heading", row => value], ...]
+function makeTable(rows, columns) {
+  if (rows.length === 0) return "<p class='hint'>Nothing here yet.</p>";
+  return "<table><tr>" + columns.map((c) => `<th>${c[0]}</th>`).join("") + "</tr>" +
+    rows.map((r) => "<tr>" + columns.map((c) => `<td>${c[1](r)}</td>`).join("") + "</tr>").join("") +
+    "</table>";
 }
 
-// ---------- 3. Page switching ----------
-document.querySelectorAll("nav button").forEach((btn) => {
-  btn.onclick = () => {
-    document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== btn.dataset.page));
-    loadPage(btn.dataset.page);
+// ---------- 3. Menu: show one page at a time ----------
+function showPage(id) {
+  document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== id));
+  document.querySelectorAll("nav button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.page === id || (id === "tripDetail" && b.dataset.page === "trips")));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach((b) => {
+  b.onclick = () => {
+    showPage(b.dataset.page);
+    if (b.dataset.page === "trips") loadTrips();
+    if (b.dataset.page === "users") loadUsers();
+    if (b.dataset.page === "reports") loadReports();
   };
 });
 
-function loadPage(page) {
-  if (page === "trips") loadTrips();
-  if (page === "users") loadUsers();
-  if (page === "destinations") loadDestinations();
-  if (page === "reports") loadReports();
-  if (page === "sql") loadQueries();
-}
-
-// fill every <select class="userSelect"> / "destSelect" with fresh data
-async function fillDropdowns() {
-  const users = await run("listUsers", "%", "%");
-  document.querySelectorAll(".userSelect").forEach((s) =>
-    (s.innerHTML = users.map((u) => `<option value="${u.user_id}">${clean(u.name)}</option>`).join("")));
-  const dests = await run("listDestinations");
-  document.querySelectorAll(".destSelect").forEach((s) =>
-    (s.innerHTML = dests.map((d) => `<option value="${d.destination_id}">${clean(d.name)}</option>`).join("")));
-}
-
 // =============================================================
-// TRIPS
+// PAGE 1: ALL TRIPS
 // =============================================================
-let currentTrip = null;
-
 async function loadTrips() {
-  await fillDropdowns();
   const trips = await run("listTrips", $("tripFilter").value);
-  $("tripList").innerHTML = makeTable(trips, (t) =>
-    `<button class="small" onclick="openTrip(${t.trip_id}, '${clean(t.trip_name).replace(/'/g, "")}', '${t.status}')">Open</button>`);
+  $("tripCards").innerHTML = trips.map((t) => `
+    <div class="card trip" onclick="openTrip(${t.trip_id})">
+      <b>${clean(t.trip_name)}</b>
+      ${badge(t.status)}
+      <p class="info">📅 ${t.start_date} to ${t.end_date}</p>
+      <p class="info">👥 ${t.members} member${t.members == 1 ? "" : "s"} · 💸 ${rupees(t.total_spent)} spent</p>
+    </div>`).join("") || "<p class='hint'>No trips.</p>";
+  const users = await run("listUsers", "%", "%");
+  $("creatorSelect").innerHTML = users.map((u) => `<option value="${u.user_id}">${clean(u.name)}</option>`).join("");
 }
 $("tripFilter").onchange = loadTrips;
 
+// ADD a trip, and add its creator as the first member
 $("tripForm").onsubmit = async (e) => {
   e.preventDefault();
   const f = formValues(e.target);
   const result = await run("addTrip", f.trip_name, f.created_by, f.start_date, f.end_date);
-  await run("addMember", result.insertId, f.created_by, "Accepted"); // creator is a member
+  await run("addMember", result.insertId, f.created_by);
   showMessage("Trip created");
   e.target.reset();
   loadTrips();
 };
 
-async function openTrip(id, name, status) {
-  currentTrip = id;
-  $("tripDetail").hidden = false;
-  $("tripTitle").textContent = "Trip: " + name;
-  $("tripStatus").value = status;
-  await loadTripDetail();
-  $("tripDetail").scrollIntoView({ behavior: "smooth" });
+// =============================================================
+// PAGE 2: ONE TRIP
+// =============================================================
+let tripId = null;
+
+async function openTrip(id) {
+  tripId = id;
+  const trip = (await run("listTrips", "%")).find((t) => t.trip_id === id);
+  $("tripTitle").innerHTML = `${clean(trip.trip_name)} <small class="hint">${trip.start_date} to ${trip.end_date}</small>`;
+  $("tripStatus").value = trip.status;
+  showPage("tripDetail");
+  loadTripDetail();
 }
 
 async function loadTripDetail() {
-  const id = currentTrip;
-  const members = await run("listMembers", id);
-  $("memberList").innerHTML = makeTable(members, (m) =>
-    m.invite_status === "Invited"
-      ? `<button class="small" onclick="answer(${m.user_id}, 'Accepted')">Accept</button>
-         <button class="small danger" onclick="answer(${m.user_id}, 'Declined')">Decline</button>` : "");
-  // only accepted members can pay, book or share expenses
-  const accepted = members.filter((m) => m.invite_status === "Accepted");
-  document.querySelectorAll(".memberSelect").forEach((s) =>
-    (s.innerHTML = accepted.map((m) => `<option value="${m.user_id}">${clean(m.name)}</option>`).join("")));
+  // Who owes whom (balance = paid - share + paid back - got back)
+  const balances = await run("balances", tripId);
+  $("balanceList").innerHTML = makeTable(balances, [
+    ["Member", (b) => clean(b.name)],
+    ["Paid", (b) => rupees(b.paid)],
+    ["Share", (b) => rupees(b.share)],
+    ["Result", (b) => b.balance > 0 ? `<span class="gets">gets back ${rupees(b.balance)}</span>`
+                    : b.balance < 0 ? `<span class="owes">owes ${rupees(-b.balance)}</span>` : "settled ✓"],
+  ]);
+  const payments = await run("listPayments", tripId);
+  $("paymentText").textContent = payments.length
+    ? "Already paid back: " + payments.map((p) => `${p.paid_by} → ${p.paid_to} ${rupees(p.amount)}`).join(", ")
+    : "";
 
-  $("itineraryList").innerHTML = makeTable(await run("listItinerary", id), (r) =>
-    `<button class="small danger" onclick="removeRow('deleteItinerary', ${r.itinerary_id})">Delete</button>`);
-  $("bookingList").innerHTML = makeTable(await run("listBookings", id), (r) =>
-    `<button class="small danger" onclick="removeRow('deleteBooking', ${r.booking_id})">Delete</button>`);
-  $("expenseList").innerHTML = makeTable(await run("listExpenses", id), (r) =>
-    `<button class="small danger" onclick="removeRow('deleteExpense', ${r.expense_id})">Delete</button>`);
-  $("balanceList").innerHTML = makeTable(await run("balances", id));
-  $("paymentList").innerHTML = makeTable(await run("listPayments", id));
+  // Expenses
+  const expenses = await run("listExpenses", tripId);
+  $("expenseList").innerHTML = makeTable(expenses, [
+    ["Date", (x) => x.expense_date],
+    ["What for", (x) => clean(x.description)],
+    ["Paid by", (x) => clean(x.paid_by)],
+    ["Amount", (x) => rupees(x.amount)],
+    ["", (x) => `<button class="small grey" onclick="deleteExpense(${x.expense_id})">✕</button>`],
+  ]);
+
+  // Members (accept / decline an invitation = UPDATE)
+  const members = await run("listMembers", tripId);
+  $("memberList").innerHTML = makeTable(members, [
+    ["Name", (m) => clean(m.name)],
+    ["Status", (m) => badge(m.invite_status) + (m.invite_status === "Invited"
+      ? ` <button class="small" onclick="answer(${m.user_id}, 'Accepted')">Accept</button>
+         <button class="small grey" onclick="answer(${m.user_id}, 'Declined')">Decline</button>` : "")],
+  ]);
+  $("payerSelect").innerHTML = members.filter((m) => m.invite_status === "Accepted")
+    .map((m) => `<option value="${m.user_id}">${clean(m.name)}</option>`).join("");
+
+  // Itinerary and bookings (view only)
+  $("itineraryList").innerHTML = makeTable(await run("listItinerary", tripId), [
+    ["Date", (i) => i.visit_date], ["Place", (i) => clean(i.place)], ["Activity", (i) => clean(i.activity)],
+  ]);
+  $("bookingList").innerHTML = makeTable(await run("listBookings", tripId), [
+    ["Type", (b) => b.booking_type], ["Name", (b) => clean(b.provider)],
+    ["Details", (b) => clean(b.details)], ["Cost", (b) => rupees(b.cost)],
+  ]);
 }
 
+// ADD an expense: this is a TRANSACTION on the server (expense + shares together)
+$("expenseForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = formValues(e.target);
+  await run("addExpense", tripId, f.paid_by, f.description, Number(f.amount), f.expense_date);
+  showMessage("Expense added and split");
+  e.target.reset();
+  loadTripDetail();
+};
+async function deleteExpense(id) {
+  if (!confirm("Delete this expense?")) return;
+  await run("deleteExpense", id);
+  showMessage("Expense deleted");
+  loadTripDetail();
+}
 async function answer(userId, status) {
-  await run("answerInvite", status, currentTrip, userId);
+  await run("answerInvite", status, tripId, userId);
   showMessage("Invitation " + status.toLowerCase());
   loadTripDetail();
 }
-async function removeRow(action, id) {
-  if (!confirm("Delete this record?")) return;
-  await run(action, id);
-  showMessage("Deleted");
-  loadTripDetail();
-}
-
 $("saveStatus").onclick = async () => {
-  await run("updateTripStatus", $("tripStatus").value, currentTrip);
-  showMessage("Status updated");
-  loadTrips();
+  await run("updateTripStatus", $("tripStatus").value, tripId);
+  showMessage("Status saved");
 };
 $("deleteTrip").onclick = async () => {
   if (!confirm("Delete this trip and everything in it?")) return;
-  await run("deleteTrip", currentTrip);
-  $("tripDetail").hidden = true;
+  await run("deleteTrip", tripId);
   showMessage("Trip deleted");
+  showPage("trips");
   loadTrips();
 };
-
-// each form below: read the values, run one action, reload the trip
-function tripForm(formId, action, getValues, message) {
-  $(formId).onsubmit = async (e) => {
-    e.preventDefault();
-    await run(action, ...getValues(formValues(e.target)));
-    showMessage(message);
-    e.target.reset();
-    loadTripDetail();
-  };
-}
-tripForm("inviteForm", "addMember", (f) => [currentTrip, f.user_id, "Invited"], "Invitation sent");
-tripForm("reviewForm", "addReview", (f) => [f.rating, f.review, currentTrip, f.user_id], "Review saved");
-tripForm("itineraryForm", "addItinerary", (f) => [currentTrip, f.destination_id, f.visit_date, f.activity], "Added to itinerary");
-tripForm("bookingForm", "addBooking", (f) => [currentTrip, f.booking_type, f.provider, f.details, f.booking_date, f.cost, f.booked_by], "Booking added");
-tripForm("expenseForm", "addExpense", (f) => [currentTrip, f.paid_by, f.description, Number(f.amount), f.expense_date], "Expense added and split");
-tripForm("paymentForm", "addPayment", (f) => [currentTrip, f.paid_by, f.paid_to, f.amount, f.payment_date], "Payment recorded");
+$("backBtn").onclick = () => { showPage("trips"); loadTrips(); };
 
 // =============================================================
-// USERS
+// PAGE 3: USERS (search, add, edit, delete)
 // =============================================================
 async function loadUsers() {
   const text = "%" + $("userSearch").value + "%";
   const users = await run("listUsers", text, text);
-  $("userList").innerHTML = makeTable(users, (u) =>
-    `<button class="small" onclick="editUser(${u.user_id}, '${clean(u.phone)}', '${clean(u.city).replace(/'/g, "")}')">Edit</button>
-     <button class="small" onclick="showHistory(${u.user_id}, '${clean(u.name)}')">History</button>
-     <button class="small danger" onclick="deleteUser(${u.user_id})">Delete</button>`);
+  $("userList").innerHTML = makeTable(users, [
+    ["Name", (u) => clean(u.name)], ["Email", (u) => clean(u.email)],
+    ["Phone", (u) => clean(u.phone)], ["City", (u) => clean(u.city)],
+    ["", (u) => `<button class="small" onclick="editUser(${u.user_id})">Edit</button>
+                 <button class="small danger" onclick="deleteUser(${u.user_id})">Delete</button>`],
+  ]);
 }
 $("userSearch").oninput = loadUsers;
 
@@ -199,12 +202,12 @@ $("userForm").onsubmit = async (e) => {
   e.target.reset();
   loadUsers();
 };
-async function editUser(id, phone, city) {
-  const newPhone = prompt("Phone:", phone);
-  if (newPhone === null) return;
-  const newCity = prompt("City:", city);
-  if (newCity === null) return;
-  await run("updateUser", newPhone, newCity, id);
+async function editUser(id) {
+  const phone = prompt("New phone number:");
+  if (phone === null) return;
+  const city = prompt("New city:");
+  if (city === null) return;
+  await run("updateUser", phone, city, id);
   showMessage("User updated");
   loadUsers();
 }
@@ -214,68 +217,22 @@ async function deleteUser(id) {
   showMessage("User deleted");
   loadUsers();
 }
-async function showHistory(id, name) {
-  $("historyBox").hidden = false;
-  $("historyTitle").textContent = "Travel history of " + name;
-  $("historyList").innerHTML = makeTable(await run("travelHistory", id));
-}
 
 // =============================================================
-// DESTINATIONS
-// =============================================================
-async function loadDestinations() {
-  $("destList").innerHTML = makeTable(await run("listDestinations"));
-}
-$("destForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const f = formValues(e.target);
-  await run("addDestination", f.name, f.state);
-  showMessage("Destination added");
-  e.target.reset();
-  loadDestinations();
-};
-
-// =============================================================
-// REPORTS
+// PAGE 4: REPORTS
 // =============================================================
 async function loadReports() {
-  $("rTotals").innerHTML = makeTable(await run("reportTripTotals"));
-  $("rPayers").innerHTML = makeTable(await run("reportTopPayers"));
-  $("rDest").innerHTML = makeTable(await run("reportDestinations"));
-  $("rRatings").innerHTML = makeTable(await run("reportRatings"));
-}
-
-// =============================================================
-// SQL QUERIES page: shows the 25 queries from 3_queries.sql
-// =============================================================
-let queries = [];
-async function loadQueries() {
-  if (queries.length) return;
-  const text = await (await fetch("database/3_queries.sql")).text();
-  queries = text.split(/\n(?=-- (?:Q|T)\d+\.)/).slice(1).map((block) => ({
-    title: block.match(/-- ((?:Q|T)\d+\.[^\n]*)/)[1],
-    sql: block.split("\n").filter((l) => !/^-- [-=]/.test(l)).join("\n").trim(),
-  }));
-  $("querySelect").innerHTML = queries.map((q, i) => `<option value="${i}">${clean(q.title)}</option>`).join("");
-  $("querySelect").onchange = () => ($("sqlBox").value = queries[$("querySelect").value].sql);
-  $("sqlBox").value = queries[0].sql;
-}
-$("runSql").onclick = async () => {
-  try {
-    const result = await run("runSQL", $("sqlBox").value);
-    $("sqlResult").innerHTML = result.rows
-      ? `<p>✓ ${result.rows.length} row(s)</p>` + makeTableAll(result.rows)
-      : `<p>✓ Done. Rows changed: ${result.changed}</p>`;
-  } catch (e) {
-    $("sqlResult").innerHTML = `<p class="minus">✗ ${clean(e.message)}</p>`;
-  }
-};
-// like makeTable but shows every column (including ids)
-function makeTableAll(rows) {
-  if (!rows.length) return "<p class='hint'>No rows.</p>";
-  const cols = Object.keys(rows[0]);
-  return "<table><tr>" + cols.map((c) => `<th>${c}</th>`).join("") + "</tr>" +
-    rows.map((r) => "<tr>" + cols.map((c) => `<td>${cellHtml(c, r[c])}</td>`).join("") + "</tr>").join("") + "</table>";
+  const c = (await run("reportCounts"))[0];
+  $("tiles").innerHTML = `
+    <div class="card tile">Users<b>${c.users}</b></div>
+    <div class="card tile">Trips<b>${c.trips}</b></div>
+    <div class="card tile">Total spent<b>${rupees(c.total_spent)}</b></div>`;
+  $("rTotals").innerHTML = makeTable(await run("reportTripTotals"), [
+    ["Trip", (r) => clean(r.trip_name)], ["Spent", (r) => rupees(r.total_spent)]]);
+  $("rPayers").innerHTML = makeTable(await run("reportTopPayers"), [
+    ["Name", (r) => clean(r.name)], ["Paid", (r) => rupees(r.total_paid)]]);
+  $("rRatings").innerHTML = makeTable(await run("reportRatings"), [
+    ["Trip", (r) => clean(r.trip_name)], ["Rating", (r) => "⭐ " + r.rating + " / 5"]]);
 }
 
 // start on the Trips page
