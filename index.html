@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tripster: Friends' Trip Planner</title>
-  <link rel="stylesheet" href="app/public/style.css?v=3" />
+  <link rel="stylesheet" href="app/public/style.css?v=4" />
 </head>
 <body>
   <header>
@@ -41,6 +41,7 @@
           <label>Created by <select name="created_by" id="creatorSelect"></select></label>
           <label>From <input name="start_date" type="date" required /></label>
           <label>To <input name="end_date" type="date" required /></label>
+          <div class="friends"><span class="hint">Invite friends:</span> <span id="friendBoxes"></span></div>
           <button>Create trip</button>
         </form>
       </div>
@@ -78,7 +79,9 @@
       </div>
 
       <div class="grid2">
-        <div class="card"><h3>👥 Members</h3><div id="memberList"></div></div>
+        <div class="card"><h3>👥 Members</h3><div id="memberList"></div>
+          <form id="inviteForm"><select name="user_id" id="inviteSelect"></select><button>Invite friend</button></form>
+          <p class="hint">Invited friends must accept before they share expenses.</p></div>
         <div class="card"><h3>🗺️ Itinerary</h3><div id="itineraryList"></div></div>
       </div>
       <div class="card"><h3>🏨 Bookings (hotel and travel)</h3><div id="bookingList"></div></div>
@@ -117,8 +120,8 @@
 
   <!-- live demo: SQLite in the browser instead of Node.js + MySQL -->
   <script src="live/sql-wasm.js"></script>
-  <script src="app/actions.js?v=3"></script>
-  <script src="live/live-db.js?v=3"></script>
-  <script src="app/public/script.js?v=3"></script>
+  <script src="app/actions.js?v=4"></script>
+  <script src="live/live-db.js?v=4"></script>
+  <script src="app/public/script.js?v=4"></script>
 </body>
 </html>
